@@ -205,11 +205,13 @@ export function evaluatePolicy(
   };
 
   // Step A: Authoritative deterministic structured-record extraction (independent of LLM)
+  const deterministicFieldSources = new Set<string>();
   const deterministicFacts = extractAuthoritativeStructuredFacts(
     effectivePolicyPacket,
     activeTransactionRecords
   );
   for (const df of deterministicFacts) {
+    deterministicFieldSources.add(`${df.source_type}::${df.source_id}::${df.field}`);
     if (df.source_type === "policy_packet") {
       pushEntry(policyEntriesByField, df.field, df);
     } else {
@@ -217,9 +219,18 @@ export function evaluatePolicy(
     }
   }
 
-  // Step B: Merge value-verified LLM policy_rules & tracked_facts (excluding superseded records)
+  // Step B: Merge value-verified LLM policy_rules & tracked_facts (excluding superseded records
+  // and skipping redundant/differently-phrased LLM values for the exact same (source_id, field)
+  // already authoritatively parsed in Step A so a single record never false-conflicts with itself).
   if (availablePolicyId !== null) {
     for (const rule of input.extraction.policy_rules) {
+      if (
+        deterministicFieldSources.has(
+          `policy_packet::${rule.source_id}::${rule.key}`
+        )
+      ) {
+        continue;
+      }
       if (
         rule.verified === true &&
         rule.source_id === availablePolicyId &&
@@ -245,6 +256,13 @@ export function evaluatePolicy(
 
   for (const fact of input.extraction.tracked_facts) {
     if (!fact.verified) continue;
+    if (
+      deterministicFieldSources.has(
+        `${fact.source_type}::${fact.source_id}::${fact.field}`
+      )
+    ) {
+      continue;
+    }
 
     if (
       fact.source_type === "policy_packet" &&

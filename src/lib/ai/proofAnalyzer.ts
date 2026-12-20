@@ -588,6 +588,83 @@ export async function analyzeProofImage(
       })
     : null;
 
+  const buildDeterministicBinaryFallback = (): ProofAnalysisOutcome | null => {
+    const hasDefinitiveBinaryFraud =
+      !binaryForensics.headerValid ||
+      binaryForensics.aiMetadataMatches.length > 0 ||
+      binaryForensics.selfAuthoredDocMatches.length > 0 ||
+      binaryForensics.stockTemplateMatches.length > 0;
+    if (!hasDefinitiveBinaryFraud) return null;
+
+    const isAi = binaryForensics.aiMetadataMatches.length > 0;
+    const isStock = binaryForensics.stockTemplateMatches.length > 0;
+    const isWordDoc = binaryForensics.selfAuthoredDocMatches.length > 0;
+    const signals = [
+      ...binaryForensics.signals,
+      ...(fingerprint?.reusedAcrossCases
+        ? [
+            `Duplicate proof file reuse detected (SHA-256 ${fingerprint.sha256Prefix}): previously submitted under case ${fingerprint.priorCaseId}.`,
+          ]
+        : []),
+    ].slice(0, 12);
+
+    const summary = isAi
+      ? `Deterministic binary forensics detected AI-generator metadata (${binaryForensics.aiMetadataMatches.join(", ")}).`
+      : isStock
+        ? `Deterministic binary forensics detected stock/template metadata (${binaryForensics.stockTemplateMatches.join(", ")}).`
+        : isWordDoc
+          ? `Deterministic binary forensics detected a self-authored consumer document producer (${binaryForensics.selfAuthoredDocMatches.join(", ")}).`
+          : `Deterministic binary header verification failed: file bytes do not match declared MIME type (${proof.mime_type}).`;
+
+    const result: ProofAnalysisResult = {
+      proof_id: proof.id,
+      filename: proof.filename,
+      document_type:
+        proof.mime_type === "application/pdf" ? "invoice" : "receipt",
+      authenticity_status: isAi
+        ? "suspected_ai_generated"
+        : "suspected_tampered_or_patched",
+      authenticity_confidence: "high",
+      extracted_summary: summary,
+      extracted_fields: {
+        ...(binaryForensics.detectedProducer
+          ? { issuer_software: binaryForensics.detectedProducer }
+          : {}),
+        ...(isWordDoc ? { is_self_authored_text: true } : {}),
+        ...(isStock
+          ? {
+              is_stock_or_sample_template: true,
+              detected_watermark_or_placeholder:
+                binaryForensics.stockTemplateMatches[0],
+            }
+          : {}),
+      },
+      forensic_signals: signals,
+      forensic_caveat:
+        "Flagged deterministically by server-side binary header and metadata forensics.",
+      forensic_metrics: {
+        header_valid: binaryForensics.headerValid,
+        exif_present: binaryForensics.exifPresent,
+        dqt_table_count: binaryForensics.dqtTableCount,
+        entropy_variance: binaryForensics.entropyVariance,
+        math_verified: "not_applicable",
+        date_verified: "not_applicable",
+        ...(isStock ? { stock_or_sample_detected: true } : {}),
+        ...(fingerprint?.reusedAcrossCases
+          ? { duplicate_proof_reuse: true }
+          : {}),
+        ...(fingerprint ? { sha256_prefix: fingerprint.sha256Prefix } : {}),
+      },
+    };
+    return { ok: true, data: ProofAnalysisResultSchema.parse(result) };
+  };
+
+  // Short-circuit invalid/spoofed magic-byte headers deterministically before calling vision
+  if (!binaryForensics.headerValid) {
+    const spoofFallback = buildDeterministicBinaryFallback();
+    if (spoofFallback) return spoofFallback;
+  }
+
   const todayIso = new Date().toISOString().slice(0, 10);
   const safeFilename = proof.filename
     .replace(/[<>&"'`\r\n]/g, "_")
@@ -772,6 +849,13 @@ export async function analyzeProofImage(
       data: ProofAnalysisResultSchema.parse(result),
     };
   } catch (error) {
+    // If server-side binary forensics already caught a definitive forgery (Word/Docs/iLovePDF,
+    // Shutterstock/stock metadata, AI metadata, or invalid magic bytes), preserve that catch
+    // even if upstream multimodal vision could not decode the forged/minimal binary.
+    const binaryFallback = buildDeterministicBinaryFallback();
+    if (binaryFallback) {
+      return binaryFallback;
+    }
     return {
       ok: false,
       error: normalizeProviderError(error, "gemini", 1),
