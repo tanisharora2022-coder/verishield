@@ -41,5 +41,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# internal tool hints
+# internal tool hints & generated test reports
 AGENTS.md
+public/benchmark-report.json
+tests/benchmark-report.json

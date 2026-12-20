@@ -6,7 +6,6 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "launch": "node scripts/launch-server.mjs",
     "test:benchmark": "tsx tests/benchmark.ts",
     "test:fresh": "tsx tests/freshCases.test.ts",
     "test:internet": "tsx tests/internetReceipt.test.ts",

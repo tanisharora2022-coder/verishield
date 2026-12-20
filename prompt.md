@@ -4,8 +4,6 @@
 >
 > - **Repository:** https://github.com/tanisharora2022-coder/verishield
 > - **Live Deployment (Vercel):** https://verishield-zeta.vercel.app
-> - **Architecture & System Prompts:** [PROMPTS.md](./PROMPTS.md)
-> - **Product Walkthrough:** [WALKTHROUGH.md](./WALKTHROUGH.md)
 > - **Substantive Engineering Prompts Logged:** 53
 
 ---

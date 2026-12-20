@@ -6,9 +6,9 @@ import { ArrowLeft, ShieldCheck } from "lucide-react";
 async function loadPromptsMarkdown(): Promise<string> {
   "use cache";
   try {
-    return await readFile(path.join(process.cwd(), "PROMPTS.md"), "utf-8");
+    return await readFile(path.join(process.cwd(), "prompt.md"), "utf-8");
   } catch {
-    return "PROMPTS.md is not available in this environment.";
+    return "prompt.md is not available in this environment.";
   }
 }
 
@@ -24,7 +24,7 @@ export default async function PromptsPage() {
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="font-display text-sm font-extrabold tracking-tight text-[#14192e] uppercase">
-              VeriShield · PROMPTS.md
+              VeriShield · prompt.md
             </span>
           </div>
           <Link
