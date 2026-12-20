@@ -106,6 +106,85 @@ const AUTH_META: Record<
   },
 };
 
+function formatFieldLabel(field: string): string {
+  return field
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function getDecisionRationale(
+  data: EvaluateOutput,
+  nextAction?: string
+): {
+  heading: string;
+  why: string;
+  nextStep: string;
+} | null {
+  if (data.decision === "escalate") {
+    const whyByCode: Record<string, string> = {
+      SUSPECTED_FORGED_OR_AI_PROOF:
+        "Forensic inspection detected signs of AI generation, digital patching, self-authored Word/Docs/PDF editing, broken receipt math, or a spoofed file header. VeriShield never auto-approves or auto-rejects potentially altered documents—a human specialist must review the original proof.",
+      STOCK_OR_SAMPLE_TEMPLATE_PROOF:
+        "A stock-photo watermark or internet sample/template placeholder was detected on the uploaded proof. Sample templates cannot establish a genuine transaction, so this request is routed to a human fraud reviewer.",
+      DUPLICATE_REUSED_PROOF:
+        "This exact file (matching SHA-256 fingerprint) was already submitted in another case. To prevent duplicate or copied claims, a human specialist must inspect both cases before any action is taken.",
+      MERCHANT_MISMATCH_WITH_POLICY:
+        "The merchant shown on the uploaded receipt does not match the organization governing this policy. A reviewer must verify whether an external or unrelated receipt was attached.",
+      RECEIPT_MISMATCH_WITH_CLAIM:
+        "The order ID or purchase amount stated in the request contradicts the values read from the uploaded receipt. Automated verdicts are paused whenever the stated claim and proof disagree.",
+      RECEIPT_MISMATCH_WITH_RECORD:
+        "The uploaded receipt directly contradicts the authoritative company transaction record. A human specialist must reconcile this mismatch before issuing a final outcome.",
+      CONFLICTING_VERIFIED_RECORDS:
+        "Two equal-authority company records directly contradict each other and cannot be resolved deterministically without human reconciliation.",
+      AMBIGUOUS_POLICY:
+        "The governing policy contains conflicting rule definitions that require a policy owner to clarify before a decision can be finalized.",
+      PROOF_VERIFICATION_UNAVAILABLE:
+        "Multimodal proof authenticity verification could not complete reliably. Rather than guessing, VeriShield safely escalates the case for manual inspection.",
+      AI_ANALYSIS_UNAVAILABLE:
+        "Upstream structured analysis was temporarily unavailable. Rather than fabricating an approval or rejection, VeriShield holds the request for human review.",
+    };
+
+    return {
+      heading: "Why We Escalated This Request",
+      why:
+        whyByCode[data.reason_code] ??
+        "A material conflict, anomaly, or forensic verification risk prevented an automated decision, so this case has been routed to a human specialist.",
+      nextStep:
+        nextAction ??
+        "A human policy & fraud specialist will manually inspect the evidence and finalize the outcome.",
+    };
+  }
+
+  if (data.decision === "request_info") {
+    const whyByCode: Record<string, string> = {
+      REQUIRED_SOURCE_UNAVAILABLE:
+        "A required verification register or authoritative record is currently offline. VeriShield never rejects a customer merely because a backend source is unavailable—your request is paused until the source is verified.",
+      PROOF_AUTHENTICITY_INCONCLUSIVE:
+        "The uploaded proof was too blurry, cropped, or low-resolution to authenticate reliably. No verdict can pass until a clear, full-frame original bill, invoice, or written order is provided.",
+      MISSING_REQUIRED_PROOF:
+        "One or more mandatory facts or documentary proofs required by the governing policy could not be verified yet. Supplying the missing information lets VeriShield complete a fair decision.",
+    };
+
+    const missingSummary =
+      data.missing_fields.length > 0
+        ? `Needed: ${data.missing_fields.map(formatFieldLabel).join(", ")}.`
+        : "";
+
+    return {
+      heading: "Why We Are Requesting More Information",
+      why:
+        whyByCode[data.reason_code] ??
+        "Additional verified evidence is required before a final approval or rejection can be made under the governing policy.",
+      nextStep:
+        nextAction ??
+        (missingSummary ||
+          "Attach a clear original receipt, invoice, or written approval in your next reply to continue."),
+    };
+  }
+
+  return null;
+}
+
 function ProofForensicsCard({
   analysis,
 }: {
@@ -861,6 +940,52 @@ export function PolicyAssistant({
                         <p className="mt-3 text-sm leading-relaxed text-[#1e2640]">
                           {turn.result.data.explanation}
                         </p>
+
+                        {/* Clear plain-English rationale box for escalate & request_info */}
+                        {(() => {
+                          const rationale = getDecisionRationale(
+                            turn.result.data,
+                            turn.result.decisionTrace?.recommended_next_action
+                          );
+                          if (!rationale) return null;
+                          const isEscalate =
+                            turn.result.data.decision === "escalate";
+                          return (
+                            <div
+                              className={`mt-3 rounded-xl border px-3.5 py-3 text-xs ${
+                                isEscalate
+                                  ? "border-indigo-200 bg-indigo-50/75 text-indigo-950"
+                                  : "border-amber-200 bg-amber-50/75 text-amber-950"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                {isEscalate ? (
+                                  <ShieldAlert
+                                    className="h-4 w-4 shrink-0 text-indigo-600"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <HelpCircle
+                                    className="h-4 w-4 shrink-0 text-amber-600"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <p className="font-mono text-[10px] font-bold tracking-wider uppercase">
+                                  {rationale.heading}
+                                </p>
+                              </div>
+                              <p className="mt-1.5 leading-relaxed opacity-90">
+                                {rationale.why}
+                              </p>
+                              <p className="mt-1.5 border-t border-current/10 pt-1.5 text-[11px] font-medium">
+                                <span className="font-mono text-[10px] font-bold uppercase opacity-75">
+                                  Next Step:{" "}
+                                </span>
+                                {rationale.nextStep}
+                              </p>
+                            </div>
+                          );
+                        })()}
 
                         {turn.result.data.key_inconsistency_or_gap &&
                           (() => {
