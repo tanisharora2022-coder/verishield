@@ -7,9 +7,9 @@
 [![Zod](https://img.shields.io/badge/Zod-4_Strict_Schemas-3e67b1?style=flat-square)](https://zod.dev/)
 [![Benchmark](https://img.shields.io/badge/Paired_Benchmark-20%2F20_(0%25_False_Approvals)-10b981?style=flat-square)](#-verification--benchmarks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366f1?style=flat-square)](./LICENSE)
-[![Live Demo](https://img.shields.io/badge/Live_Demo-verishield--cb3b.onrender.com-0ea5e9?style=flat-square)](https://verishield-cb3b.onrender.com)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-verishield--zeta.vercel.app-0ea5e9?style=flat-square)](https://verishield-zeta.vercel.app)
 
-**Live App:** [https://verishield-cb3b.onrender.com](https://verishield-cb3b.onrender.com)
+**Live App (Vercel):** [https://verishield-zeta.vercel.app](https://verishield-zeta.vercel.app)
 
 VeriShield evaluates refund, warranty, duplicate-charge, HR leave, and custom B2B policy requests against **verified company policies**, **authoritative transaction records**, and **forensically inspected proof documents** (bills, invoices, receipts, damage photos, and written orders).
 

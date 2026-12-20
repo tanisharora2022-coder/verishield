@@ -18,7 +18,7 @@ export interface EmbedSnippetCardProps {
   policy: ManagedPolicy | null;
 }
 
-const DEFAULT_BASE_URL = "https://verishield-cb3b.onrender.com";
+const DEFAULT_BASE_URL = "https://verishield-zeta.vercel.app";
 
 const emptySubscribe = () => () => {};
 
