@@ -100,15 +100,8 @@ export function extractGenericKeyValueFacts(
     sourceType: "policy_packet" | "verified_record",
     target: Map<string, GenericVerifiedEntry[]>
   ) => {
-    // Matches `some_field = value` (any identifier) or `some_field_name: value` (snake_case with underscore)
-    const regex =
-      /\b([a-z][a-z0-9_]{1,48})\s*(=|:)\s*(true|false|\$?[0-9]+(?:\.[0-9]+)?|[a-z][a-z0-9_-]{1,40})\b/gi;
-    for (const m of text.matchAll(regex)) {
-      const key = m[1].toLowerCase();
-      const delimiter = m[2];
-      // Ignore plain English words followed by colon like "Policy:", "Note:", "Summary:"
-      if (delimiter === ":" && !key.includes("_")) continue;
-      const rawVal = m[3].trim();
+    const recordKv = (rawKey: string, rawVal: string) => {
+      const key = rawKey.toLowerCase();
       let parsedVal: FactValue;
       if (/^(?:true|false)$/i.test(rawVal)) {
         parsedVal = rawVal.toLowerCase() === "true";
@@ -126,6 +119,20 @@ export function extractGenericKeyValueFacts(
         list.push({ value: parsedVal, source_id: sourceId, source_type: sourceType });
         target.set(key, list);
       }
+    };
+
+    // Pass 1: Explicit `key = value` (never swallowed by prose headers like "LOAN POLICY:")
+    const eqRegex =
+      /\b([a-z][a-z0-9_]{1,48})\s*=\s*(true|false|\$?[0-9]+(?:\.[0-9]+)?|[a-z][a-z0-9_-]{1,40})\b/gi;
+    for (const m of text.matchAll(eqRegex)) {
+      recordKv(m[1], m[2].trim());
+    }
+
+    // Pass 2: Structured `snake_case_key: value` (requires underscore so headers like "POLICY:" never match)
+    const colonRegex =
+      /\b([a-z][a-z0-9_]*_[a-z0-9_]+)\s*:\s*(true|false|\$?[0-9]+(?:\.[0-9]+)?|[a-z][a-z0-9_-]{1,40})\b/gi;
+    for (const m of text.matchAll(colonRegex)) {
+      recordKv(m[1], m[2].trim());
     }
   };
 

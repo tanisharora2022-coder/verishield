@@ -1064,6 +1064,33 @@ export function evaluatePolicy(
       );
     }
 
+    // If the purchase is already definitively past the warranty window and no offline register
+    // or coverage override exists, reject immediately rather than requesting an unnecessary inspection.
+    if (
+      warrantyWindowDays !== null &&
+      purchaseAgeDays !== null &&
+      purchaseAgeDays > warrantyWindowDays &&
+      warrantyStatus !== "covered" &&
+      offlineRecords.length === 0
+    ) {
+      ruleChecks.push({
+        step: "Warranty Window Check",
+        status: "failed",
+        detail: `Purchase age (${purchaseAgeDays} days) exceeds ${warrantyWindowDays}-day warranty window.`,
+      });
+      return withTrace(
+        {
+          decision: "reject",
+          reason_code: "WARRANTY_WINDOW_EXCEEDED",
+          evidence_ids: evidenceIds,
+          missing_fields: [],
+          explanation: `Verified records establish a purchase age of ${purchaseAgeDays} days, exceeding the ${warrantyWindowDays}-day hardware warranty window. Because the warranty period has expired with no verified coverage override, the request is rejected.`,
+          key_inconsistency_or_gap: `Purchase age (${purchaseAgeDays} days) exceeds the ${warrantyWindowDays}-day warranty window.`,
+        },
+        "Notify customer that the warranty window has expired."
+      );
+    }
+
     if (
       binding.requires_inspection &&
       (offlineRecords.length > 0 ||
